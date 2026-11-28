@@ -1,0 +1,23 @@
+# .NET
+server/**/bin/
+server/**/obj/
+*.db
+*.db-shm
+*.db-wal
+*.user
+.vs/
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+*.jks
+*.keystore
+keystore.properties
+.kotlin/
+
+# OS
+.DS_Store
