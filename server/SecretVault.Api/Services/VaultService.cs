@@ -54,51 +54,58 @@ public class VaultService(VaultDbContext db, AuditService audit)
         if (id == Guid.Empty) throw ApiException.BadRequest("INVALID_ID");
         var payload = Validation.Bytes(req.Payload, "payload", MinPayload, MaxPayload);
 
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var item = await db.VaultItems.FirstOrDefaultAsync(v => v.UserId == userId && v.Id == id);
-
-        if (item is null)
+        // Azure SQL uses a retrying execution strategy, which requires user transactions to run inside
+        // it so the whole unit (save + prune) is retried together after a transient fault.
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            if (req.ExpectedVersion != 0) throw ApiException.Conflict("VERSION_CONFLICT");
-            item = new VaultItem { Id = id, UserId = userId, Version = 1, Payload = payload, UpdatedAt = DateTime.UtcNow };
-            db.VaultItems.Add(item);
-            audit.Record("item_created", userId, id.ToString());
-        }
-        else
-        {
-            if (item.Version != req.ExpectedVersion) throw ApiException.Conflict("VERSION_CONFLICT");
+            db.ChangeTracker.Clear(); // start each attempt from a clean slate
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var item = await db.VaultItems.FirstOrDefaultAsync(v => v.UserId == userId && v.Id == id);
 
-            if (!item.IsDeleted)
+            if (item is null)
             {
-                db.VaultItemVersions.Add(new VaultItemVersion
-                {
-                    ItemId = item.Id,
-                    UserId = userId,
-                    Version = item.Version,
-                    Payload = item.Payload,
-                    CreatedAt = item.UpdatedAt
-                });
+                if (req.ExpectedVersion != 0) throw ApiException.Conflict("VERSION_CONFLICT");
+                item = new VaultItem { Id = id, UserId = userId, Version = 1, Payload = payload, UpdatedAt = DateTime.UtcNow };
+                db.VaultItems.Add(item);
+                audit.Record("item_created", userId, id.ToString());
             }
-            item.Version++;
-            item.Payload = payload;
-            item.UpdatedAt = DateTime.UtcNow;
-            item.IsDeleted = false;
-            item.DeletedAt = null;
-            audit.Record("item_updated", userId, id.ToString());
-        }
+            else
+            {
+                if (item.Version != req.ExpectedVersion) throw ApiException.Conflict("VERSION_CONFLICT");
 
-        try
-        {
-            await db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw ApiException.Conflict("VERSION_CONFLICT");
-        }
+                if (!item.IsDeleted)
+                {
+                    db.VaultItemVersions.Add(new VaultItemVersion
+                    {
+                        ItemId = item.Id,
+                        UserId = userId,
+                        Version = item.Version,
+                        Payload = item.Payload,
+                        CreatedAt = item.UpdatedAt
+                    });
+                }
+                item.Version++;
+                item.Payload = payload;
+                item.UpdatedAt = DateTime.UtcNow;
+                item.IsDeleted = false;
+                item.DeletedAt = null;
+                audit.Record("item_updated", userId, id.ToString());
+            }
 
-        await PruneVersionsAsync(userId, id);
-        await tx.CommitAsync();
-        return ToDto(item);
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw ApiException.Conflict("VERSION_CONFLICT");
+            }
+
+            await PruneVersionsAsync(userId, id);
+            await tx.CommitAsync();
+            return ToDto(item);
+        });
     }
 
     /// <summary>Soft delete (recoverable for 30 days) or, with <paramref name="purge"/>, permanent delete.</summary>

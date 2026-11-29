@@ -37,6 +37,9 @@ cd server && dotnet test
 
 ## Deploy to Azure
 
+**Step-by-step guide with costs: [docs/AZURE_DEPLOYMENT.md](docs/AZURE_DEPLOYMENT.md).** One command in Azure Cloud Shell does it all:
+`bash deploy/azure/deploy.sh` (about $0–1/month on the free tiers). The manual steps are:
+
 1. **Azure SQL Database.** Create a server with Microsoft Entra authentication. Run `server/db/secretvault-schema.sql`
    (it is idempotent), or set `Database__MigrateOnStartup=true` once.
 2. **App Service** (Linux, .NET 8). Turn on the **system-assigned managed identity**, *HTTPS only*, and minimum TLS 1.2.

@@ -21,3 +21,4 @@ keystore.properties
 
 # OS
 .DS_Store
+deploy/azure/.deploy-state
