@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS only, and only system CAs: user-installed (MITM) certificates are not trusted.
+     Public-key pinning of the API host is enforced in OkHttp (see ApiClient / secretvault.certPins). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

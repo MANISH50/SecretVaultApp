@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace SecretVault.Api.Data;
 
@@ -12,6 +13,21 @@ public class VaultDbContext(DbContextOptions<VaultDbContext> options) : DbContex
     public DbSet<VaultItem> VaultItems => Set<VaultItem>();
     public DbSet<VaultItemVersion> VaultItemVersions => Set<VaultItemVersion>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    /// <summary>All timestamps are stored as UTC and read back with DateTimeKind.Utc.</summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder c)
+    {
+        c.Properties<DateTime>().HaveConversion<UtcConverter>();
+        c.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
+    }
+
+    private class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : v.ToUniversalTime(),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
+        v => v == null ? v : v.Value.Kind == DateTimeKind.Utc ? v : v.Value.ToUniversalTime(),
+        v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));
 
     protected override void OnModelCreating(ModelBuilder b)
     {

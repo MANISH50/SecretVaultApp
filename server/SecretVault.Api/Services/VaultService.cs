@@ -20,7 +20,15 @@ public class VaultService(VaultDbContext db, AuditService audit)
         var now = DateTime.UtcNow;
         var q = db.VaultItems.AsNoTracking().Where(v => v.UserId == userId);
         // Full sync returns live entries only; incremental sync also returns tombstones.
-        q = since is { } s ? q.Where(v => v.UpdatedAt > s) : q.Where(v => !v.IsDeleted);
+        if (since is { } s)
+        {
+            var utc = s.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(s, DateTimeKind.Utc) : s.ToUniversalTime();
+            q = q.Where(v => v.UpdatedAt > utc);
+        }
+        else
+        {
+            q = q.Where(v => !v.IsDeleted);
+        }
         var items = await q.OrderBy(v => v.UpdatedAt).ToListAsync();
         return new SyncResponse(items.Select(ToDto).ToList(), now);
     }
