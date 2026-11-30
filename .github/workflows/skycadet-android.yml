@@ -1,0 +1,55 @@
+name: SkyCadet - test and build Android APK
+
+on:
+  push:
+    paths:
+      - "Games/SkyCadet/**"
+      - ".github/workflows/skycadet-android.yml"
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+  PROJECT_DIR: Games/SkyCadet
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --path "$PROJECT_DIR" --import || true
+      - name: Run tests
+        run: godot --headless --path "$PROJECT_DIR" res://tests/run_tests.tscn
+
+  android:
+    needs: test
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the image's export templates and editor settings
+        run: |
+          if [ "$HOME" != "/root" ]; then
+            mkdir -p "$HOME/.local/share/godot" "$HOME/.config"
+            cp -r /root/.local/share/godot/export_templates "$HOME/.local/share/godot/" || true
+            cp -r /root/.config/godot "$HOME/.config/" || true
+          fi
+      - name: Create a debug keystore
+        run: keytool -genkeypair -v -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Export debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          cd "$PROJECT_DIR"
+          mkdir -p export
+          godot --headless --import || true
+          godot --headless --export-debug "Android" export/SkyCadet-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyCadet-debug-apk
+          path: ${{ env.PROJECT_DIR }}/export/SkyCadet-debug.apk
