@@ -61,13 +61,37 @@ jobs:
   #   SKYCADET_KEY_PASSWORD     password (Godot uses one password for store and key)
   # Without them the AAB is signed with a throwaway key: fine to check the build,
   # NOT for uploading to Google Play.
+  # Builds the Google Play Billing plugin .aar files from the tagged source
+  # (github.com/godot-sdk-integrations/godot-google-play-billing, MIT).
+  billing-plugin:
+    runs-on: ubuntu-22.04
+    env:
+      BILLING_PLUGIN_TAG: "2.0.0"
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build the plugin
+        run: |
+          set -e
+          git clone --depth 1 --branch "$BILLING_PLUGIN_TAG" https://github.com/godot-sdk-integrations/godot-google-play-billing.git plugin
+          cd plugin
+          chmod +x gradlew
+          ./gradlew --no-daemon assemble
+          ls -lR addons/GodotGooglePlayBilling/bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: billing-plugin-aar
+          path: plugin/addons/GodotGooglePlayBilling/bin
+          retention-days: 3
+
   play-release:
-    needs: test
+    needs: [test, billing-plugin]
     runs-on: ubuntu-22.04
     container:
       image: barichello/godot-ci:4.3
     env:
-      BILLING_PLUGIN_TAG: "2.0.0"
       KEYSTORE_B64: ${{ secrets.SKYCADET_KEYSTORE_BASE64 }}
       KEY_ALIAS: ${{ secrets.SKYCADET_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.SKYCADET_KEY_PASSWORD }}
@@ -80,23 +104,12 @@ jobs:
             cp -r /root/.local/share/godot/export_templates "$HOME/.local/share/godot/" || true
             cp -r /root/.config/godot "$HOME/.config/" || true
           fi
-      - name: Download the Google Play Billing plugin
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          api="https://api.github.com/repos/godot-sdk-integrations/godot-google-play-billing/releases/tags/$BILLING_PLUGIN_TAG"
-          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$api" | grep -o '"browser_download_url": *"[^"]*\.zip"' | head -1 | sed 's/.*"\(http[^"]*\)"/\1/')
-          echo "Plugin asset: $url"
-          test -n "$url"
-          mkdir -p /tmp/billing && cd /tmp/billing
-          curl -fsSL -o plugin.zip "$url"
-          unzip -q plugin.zip
-          dest="$GITHUB_WORKSPACE/$PROJECT_DIR/addons/GodotGooglePlayBilling/bin"
-          mkdir -p "$dest/debug" "$dest/release"
-          cp "$(find . -name 'GodotGooglePlayBilling-debug.aar' | head -1)" "$dest/debug/"
-          cp "$(find . -name 'GodotGooglePlayBilling-release.aar' | head -1)" "$dest/release/"
-          ls -l "$dest"/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: billing-plugin-aar
+          path: ${{ env.PROJECT_DIR }}/addons/GodotGooglePlayBilling/bin
+      - name: Check the billing plugin binaries
+        run: ls -lR "$PROJECT_DIR/addons/GodotGooglePlayBilling/bin"
       - name: Prepare the signing key
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
