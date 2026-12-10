@@ -63,6 +63,7 @@ Options:
 - `QA_DOIT_UI=1`: only DO IT FOR ME.
 - `QA_AIR=5`: a trace line every 5 s.
 - `QA_MAXT`: maximum sim time.
+- `KEEP_AP=1` (all harnesses): never turn the autopilot off, so it autolands.
 
 **Missions:**
 ```
