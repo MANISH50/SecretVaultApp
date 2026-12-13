@@ -1,0 +1,29 @@
+name: RotorCadet - art, packs, tests and Android APK
+
+on:
+  push:
+    paths:
+      - "Games/RotorCadet/**"
+      - ".github/workflows/rotorcadet-android.yml"
+  workflow_dispatch:
+
+env:
+  PROJECT_DIR: Games/RotorCadet
+
+jobs:
+  # CC0 source textures: taken from the rotorcadet-sources release mirror when it matches
+  # assets/sources.json, otherwise downloaded from Poly Haven / ambientCG and mirrored.
+  sources:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: rotorcadet-sources
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch or mirror the CC0 sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ github.event_name == 'push' && '1' || '0' }}
+        run: bash "$PROJECT_DIR/tools/ci_sources.sh"
+      - name: Show what was chosen
+        run: cat "$PROJECT_DIR/assets/sources.lock.json" | head -c 4000
