@@ -20,8 +20,9 @@ uniform float tree_h = 18.0;
 uniform float cluster = 1.0;           // far tiles: one blob stands for a few trees
 uniform float sea_level = 0.0;
 uniform vec3 cam_pos = vec3(0.0);
-uniform vec3 leaf_a : source_color = vec3(0.10, 0.22, 0.08);
-uniform vec3 leaf_b : source_color = vec3(0.22, 0.33, 0.10);
+uniform vec3 leaf_a : source_color = vec3(0.07, 0.15, 0.06);
+uniform vec3 leaf_b : source_color = vec3(0.17, 0.24, 0.09);
+uniform vec3 leaf_c : source_color = vec3(0.24, 0.27, 0.11);   // the odd yellower tree
 uniform vec3 bark_col : source_color = vec3(0.24, 0.18, 0.13);
 
 global uniform vec4 rotor_wash;
@@ -85,8 +86,10 @@ void vertex() {
 	}
 	v_leaf = COLOR.r;
 	v_ao = COLOR.g;
-	v_col = mix(leaf_a, leaf_b, fract(h3 * 5.7 + h4 * 2.3)) * mix(0.8, 1.15, h1);
-	if (kind < 0.5) { v_col *= vec3(0.8, 0.95, 0.9); }
+	v_col = mix(leaf_a, leaf_b, fract(h3 * 5.7 + h4 * 2.3)) * mix(0.82, 1.12, h1);
+	if (fract(h4 * 13.1) > 0.88) { v_col = mix(v_col, leaf_c, 0.6); }
+	// Conifers: darker and bluer than broadleaf trees.
+	if (kind < 0.5) { v_col *= vec3(0.72, 0.86, 0.9); }
 	v_wpos = VERTEX;
 }
 
@@ -103,7 +106,7 @@ void fragment() {
 	SPECULAR = 0.3;
 	AO = mix(1.0, v_ao, 0.7);
 	// Light shining through the leaves from behind.
-	BACKLIGHT = leaf * 0.45 * v_leaf;
+	BACKLIGHT = leaf * 0.3 * v_leaf;
 	// Leaf clumps: bumpy surface.
 	float e = 0.05;
 	NORMAL = normalize(NORMAL + (nz - 0.5) * 0.6 * v_leaf * VIEW);

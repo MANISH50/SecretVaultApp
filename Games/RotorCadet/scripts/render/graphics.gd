@@ -38,7 +38,11 @@ func _ready() -> void:
 static func guess_level() -> int:
 	if DisplayServer.get_name() == "headless":
 		return 2
-	var gpu := RenderingServer.get_video_adapter_name().to_lower()
+	return level_for_gpu(RenderingServer.get_video_adapter_name(), OS.get_name())
+
+
+static func level_for_gpu(adapter: String, os_name: String) -> int:
+	var gpu := adapter.to_lower()
 	var num := 0
 	var digits := ""
 	for ch in gpu:
@@ -70,8 +74,8 @@ static func guess_level() -> int:
 		return 0
 	if gpu.contains("xclipse"):
 		return 2
-	if OS.get_name() in ["Windows", "macOS", "Linux"]:
-		return 3 if not gpu.contains("llvmpipe") else 2
+	if os_name in ["Windows", "macOS", "Linux"]:
+		return 3 if not (gpu.contains("llvmpipe") or gpu.contains("lavapipe")) else 2
 	return 1
 
 
@@ -133,16 +137,23 @@ func sample_frame(dt: float) -> void:
 func finish_benchmark() -> int:
 	_bench_on = false
 	RenderingServer.viewport_set_measure_render_time(_measure_rid, false)
-	if _bench.size() < 30:
-		set_level(guess_level())
-		return level
-	# Ignore the first frames (shaders compiling, textures uploading).
-	var tail := _bench.slice(int(_bench.size() * 0.3))
+	var pick := pick_level(_bench, guess_level())
+	set_level(pick)
+	return pick
+
+
+## The level for frames measured at High: [frame ms, GPU ms, CPU ms] per frame. The
+## first 30% are skipped (shaders compiling, textures uploading); the slowest quarter of
+## the rest decides. The result is at most one level above the chip-name guess.
+static func pick_level(samples: Array, guess: int) -> int:
+	if samples.size() < 30:
+		return guess
+	var tail := samples.slice(int(samples.size() * 0.3))
 	var gpu_ms := []
 	var frame_ms := []
 	for s in tail:
-		gpu_ms.append(s[1])
-		frame_ms.append(s[0])
+		gpu_ms.append(float(s[1]))
+		frame_ms.append(float(s[0]))
 	gpu_ms.sort()
 	frame_ms.sort()
 	var g: float = gpu_ms[int(gpu_ms.size() * 0.75)]
@@ -156,9 +167,8 @@ func finish_benchmark() -> int:
 		pick = 2
 	elif t < 30.0:
 		pick = 1
-	pick = mini(pick, guess_level() + 1)
+	pick = mini(pick, guess + 1)
 	print("benchmark: gpu %.1f ms, frame %.1f ms -> %s" % [g, f, NAMES[pick]])
-	set_level(pick)
 	return pick
 
 

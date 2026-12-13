@@ -30,6 +30,12 @@ func setup(region: RegionData, q: int, noise: Texture2D, bark: Texture2D = null)
 		gm.set_shader_parameter("r_out", grass_r)
 		var sp: float = [1.8, 1.6, 1.35, 1.2][q]
 		gm.set_shader_parameter("spacing", sp)
+		var zones := data.clear_zones()
+		zones.resize(mini(zones.size(), 16))
+		gm.set_shader_parameter("clear_count", zones.size())
+		if zones.size() > 0:
+			zones.resize(16)
+			gm.set_shader_parameter("clear_zones", zones)
 		var node := _grid(_grass_mesh(), sp, grass_r, gm)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		layers.append({"node": node, "mat": gm, "spacing": sp})

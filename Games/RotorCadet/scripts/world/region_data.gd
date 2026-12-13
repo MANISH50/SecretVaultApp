@@ -192,9 +192,40 @@ func pad(pad_id: String) -> Dictionary:
 	return {}
 
 
+## Places with no grass or trees, for the vegetation shaders: Color(x, z, radius, 0) for a
+## round place (concrete pads, buildings) or Color(x, z, half width, -half depth) for an
+## apron rectangle.
+func clear_zones() -> PackedColorArray:
+	var out := PackedColorArray()
+	for p in layout.get("pads", []):
+		if str(p.get("kind", "")) in ["heliport", "remote"]:
+			out.append(Color(float(p.x), float(p.z), float(p.get("size", 16.0)) * 0.5 + 1.5, 0.0))
+	for ap in layout.get("aprons", []):
+		out.append(Color(float(ap.x), float(ap.z), float(ap.w) * 0.5 + 0.5, -(float(ap.d) * 0.5 + 0.5)))
+	for b in layout.get("buildings", []):
+		var r := 0.5 * Vector2(float(b.get("w", 10.0)), float(b.get("d", 10.0))).length() + 1.0
+		out.append(Color(float(b.x), float(b.z), r, 0.0))
+	return out
+
+
+## True on concrete: the heliport and remote pads and the aprons.
+func is_paved(x: float, z: float) -> bool:
+	for p in layout.get("pads", []):
+		if str(p.get("kind", "")) in ["heliport", "remote"]:
+			var r := float(p.get("size", 16.0)) * 0.5 + 1.0
+			if Vector2(x - float(p.x), z - float(p.z)).length_squared() < r * r:
+				return true
+	for ap in layout.get("aprons", []):
+		if absf(x - float(ap.x)) < float(ap.w) * 0.5 and absf(z - float(ap.z)) < float(ap.d) * 0.5:
+			return true
+	return false
+
+
 func surface_kind(x: float, z: float) -> String:
 	if water_at(x, z) > -INF:
 		return "water"
+	if is_paved(x, z):
+		return "concrete"
 	var c := cover_at(x, z)
 	if c.a > 0.4:
 		return "sand" if height_at(x, z) < sea_level + 8.0 else "gravel"

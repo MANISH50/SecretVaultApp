@@ -9,3 +9,4 @@ dlc/*/*
 !dlc/*/pack.json
 # Baked region data (tools/bake_region.py)
 data/regions/*.bin
+__pycache__/

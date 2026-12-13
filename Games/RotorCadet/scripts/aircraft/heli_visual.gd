@@ -1,7 +1,7 @@
 class_name HeliVisual
 extends Node3D
 ## What the helicopter looks like: the detailed model from the art pack when it is on the
-## phone (dlc/core/heli/<id>.glb, materials assigned here because packs carry no code), or a
+## phone (dlc/core/heli/<id>.gltf, materials assigned here because packs carry no code), or a
 ## simple built-in model. Spins and flaps the rotors from the flight model, blurs them at
 ## speed, and runs the navigation, anti-collision and landing lights.
 ##
@@ -123,6 +123,8 @@ func _material_for(name: String, old: Material) -> Material:
 		m = mat_paint()
 	elif n.begins_with("glass"):
 		return mat_glass()
+	elif n.begins_with("dark"):
+		m = mat_plain(Color(0.09, 0.09, 0.1), 0.55, 0.3)
 	elif n.begins_with("metal"):
 		m = mat_plain(Color(0.62, 0.63, 0.65), 0.35, 0.85)
 	elif n.begins_with("rubber"):

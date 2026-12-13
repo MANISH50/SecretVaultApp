@@ -2,9 +2,10 @@ class_name PackJob
 extends RefCounted
 ## One HTTP(S) download, polled every frame (never blocks the game): follows redirects,
 ## resumes a partial file with an HTTP Range request, hashes with SHA-256 as it writes,
-## and retries once after a dropped connection.
+## and retries a dropped connection (up to RETRIES times, resuming where it stopped).
 
 const MAX_REDIRECTS := 6
+const RETRIES := 3
 const READ_PER_POLL := 4 * 1024 * 1024
 
 var id := ""
@@ -26,9 +27,11 @@ var error := ""
 var _client := HTTPClient.new()
 var _phase := ""              # connecting, requesting, body
 var _host := ""
+var _port := 443
+var _tls := true
 var _req := ""
 var _redirects := 0
-var _retries := 1
+var _retries := RETRIES
 var _file: FileAccess
 var _hash: HashingContext
 var _resume_from := 0
@@ -64,6 +67,8 @@ func _open(u: String) -> void:
 	if hostport.contains(":"):
 		_host = hostport.get_slice(":", 0)
 		port = int(hostport.get_slice(":", 1))
+	_tls = tls
+	_port = port
 	_client.close()
 	# Test hooks: a proxy and an extra certificate authority (used only on build machines).
 	var proxy := OS.get_environment("RC_HTTPS_PROXY")
@@ -108,6 +113,7 @@ func _send() -> void:
 func _retry_or_fail(msg: String) -> void:
 	if _retries > 0:
 		_retries -= 1
+		_redirects = 0
 		close()
 		_open(url)
 	else:
@@ -150,7 +156,12 @@ func _on_response() -> void:
 			_fail("The download server sent a bad redirect.")
 			return
 		if loc.begins_with("/"):
-			loc = ("https://" + _host) + loc
+			# Same server: keep the scheme and any port that is not the default one.
+			var default_port := 443 if _tls else 80
+			loc = ("https://" if _tls else "http://") + _host + ("" if _port == default_port else ":%d" % _port) + loc
+		elif not (loc.begins_with("https://") or loc.begins_with("http://")):
+			_fail("The download server sent a bad redirect.")
+			return
 		_open(loc)
 		return
 	if code == 416 and _resume_from > 0:

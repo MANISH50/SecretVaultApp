@@ -1,4 +1,20 @@
-# SkyCadet project memory
+# Project memory
+
+## Games in this repo
+- **SkyCadet** (`Games/SkyCadet/`): a beginner-friendly Android airliner flight sim. Most of this file is about SkyCadet.
+- **RotorCadet** (`Games/RotorCadet/`): a beginner-friendly Android helicopter sim with realistic physics, real art and cloud packs.
+  - Read `Games/RotorCadet/HANDOFF.md` first.
+  - Workflow: `.github/workflows/rotorcadet-android.yml`. Artifact: **RotorCadet-debug-apk**.
+  - Rules that differ from SkyCadet:
+    - "everything procedural" is for SkyCadet only;
+    - RotorCadet art is CC0 or our own (Blender scripts in `tools/blender/`), and every third-party file is listed in `assets/sources.json`;
+    - art ships in packs on GitHub Releases (`rotorcadet-packs-dev`), never in the APK;
+    - packs carry no code;
+    - to ship changed art, raise the pack version in `dlc/<id>/pack.json`;
+    - Full unlock product: `full_rotor`.
+  - The same working rules, definition of done and branch apply.
+
+# SkyCadet
 
 This repo holds **SkyCadet** (`Games/SkyCadet/`), a beginner-friendly Android airliner flight sim.
 
@@ -115,5 +131,12 @@ Open QA items (low impact):
 Delivery:
 - an automatic Google Play upload (internal track) from CI;
 - the Play Console listing and the Full Pilot product set-up (see README "Free version and Full Pilot").
+
+RotorCadet milestones (agreed plan; check in with the user after each):
+- **M1 Look test:** done. Renderer and levels, Training Field, the Sparrow and its cockpit, Easy hover, the Core art pack in the cloud, Downloads.
+- **M2 Flight school:** the full flight model, the HUD and coach, lessons H1–H9, missions T1–T2, the City pack (C1–C3), Full gating and the logbook.
+- **M3 Rescue:** the Kestrel, hoist, sling, AFCS coupled approach, the Mountain pack, H12–H15.
+- **M4 Fire and offshore:** bucket and fire (Wildfire pack), the Heron, the Offshore pack (waves, rig, ship: O1–O3, H16), H10–H11, weather, challenges and the daily challenge.
+- **M5 Release:** Play AAB, packs promoted to stable, pre-launch report, QA round by subagents, tuning.
 
 Add new plans here as they are agreed with the user.

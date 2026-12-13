@@ -22,6 +22,9 @@ void fragment() {
 	float edge = smoothstep(0.9, 1.0, r) * 0.6;
 	float hub = 1.0 - smoothstep(0.06, 0.18, r);
 	float alpha = opacity * (0.22 * ghost + edge * 0.5 + hub * 0.6) * smoothstep(1.0, 0.97, r);
+	// Seen nearly edge-on the disc covers few pixels: show the blur as a denser thin line.
+	float graze = 1.0 - abs(dot(NORMAL, VIEW));
+	alpha *= 1.0 + 3.0 * pow(graze, 6.0);
 	ALBEDO = tint;
 	ALPHA = clamp(alpha, 0.0, 1.0);
 }

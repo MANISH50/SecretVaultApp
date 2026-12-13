@@ -105,7 +105,7 @@ var ige := 1.0               # induced inflow factor from ground effect (<1 = in
 var etl := 0.0               # 0 hover .. 1 fully in translational lift
 var vrs := 0.0               # 0 .. 1 vortex ring severity
 var hub_agl := 99.0          # rotor hub above ground or water (m)
-var skid_agl := 99.0         # lowest skid point above ground (m)
+var skid_agl := 1.0e6        # lowest skid point above ground (m)
 var contacts := 0            # skid points touching
 var skid_load := 0.0         # 0..1 of the weight carried by the skids
 var on_ground := false
@@ -474,7 +474,7 @@ func _substep(h: float) -> void:
 	var Mb := M
 	contacts = 0
 	var load := 0.0
-	skid_agl = 99.0
+	skid_agl = 1.0e6
 	in_water = false
 	for pi in skid_pts.size() + 1:
 		var p: Vector3 = skid_pts[pi] if pi < skid_pts.size() else tail_guard

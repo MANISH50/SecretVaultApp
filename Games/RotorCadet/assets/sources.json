@@ -3,8 +3,8 @@
   "licence_ok": ["CC0"],
   "textures": [
     {"id": "grass", "use": "terrain layer: short grass", "res": "2k", "maps": ["albedo", "normal", "rough", "ao", "height"],
-     "candidates": [["polyhaven", "leafy_grass"], ["polyhaven", "grass_path_2"], ["ambientcg", "Grass004"], ["ambientcg", "Grass001"]],
-     "search": {"any": ["grass", "lawn", "meadow"], "none": ["dry", "snow", "path", "aerial", "rock", "stone"]}},
+     "candidates": [["ambientcg", "Grass004"], ["ambientcg", "Grass001"], ["ambientcg", "Grass003"]],
+     "search": {"any": ["grass", "lawn", "meadow"], "none": ["dry", "snow", "path", "aerial", "rock", "stone", "leaves", "leafy"]}},
     {"id": "meadow", "use": "terrain layer: dry field grass", "res": "2k", "maps": ["albedo", "normal", "rough", "ao", "height"],
      "candidates": [["ambientcg", "Grass002"], ["ambientcg", "Grass005"], ["polyhaven", "dry_grass"]],
      "search": {"any": ["dry grass", "grass", "field", "hay"], "none": ["snow", "path", "aerial", "rock"]}},

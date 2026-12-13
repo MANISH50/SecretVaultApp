@@ -529,18 +529,6 @@ func _process(dt: float) -> void:
 
 
 func _surface_kind(x: float, z: float) -> String:
-	for p in world.data.layout.get("pads", []):
-		var dx := x - float(p.x)
-		var dz := z - float(p.z)
-		var r := float(p.get("size", 16.0)) * 0.8
-		if dx * dx + dz * dz < r * r:
-			return "concrete"
-	var hp: Dictionary = world.data.layout.get("heliport", {})
-	if not hp.is_empty():
-		var dx2 := x - float(hp.get("x", 0.0))
-		var dz2 := z - float(hp.get("z", 0.0))
-		if dx2 * dx2 + dz2 * dz2 < 60.0 * 60.0:
-			return "concrete"
 	return world.surface_kind(x, z)
 
 

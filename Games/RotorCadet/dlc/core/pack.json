@@ -1,0 +1,8 @@
+{
+ "id": "core",
+ "title": "Core art",
+ "about": "Photo-scanned ground textures, the detailed Sparrow helicopter and its cockpit, concrete and tree bark. Needed for the full look of every region.",
+ "version": 1,
+ "full": false,
+ "min_app": 1
+}

@@ -15,12 +15,11 @@ signal manifest_changed
 signal pack_progress(id: String, done: int, total: int)
 signal pack_done(id: String, ok: bool, message: String)
 
-const DIR := "user://packs/"
-const STATE_FILE := "user://packs/state.json"
-const MANIFEST_CACHE := "user://packs/manifest.json"
+const DEFAULT_DIR := "user://packs/"
 const APP_PACK_FORMAT := 1
 const MIN_FREE_EXTRA := 64 * 1024 * 1024
 
+var root := DEFAULT_DIR          # where pack files, state.json and the manifest copy live
 var config := {}
 var base_url := ""
 var channel := "dev"
@@ -34,7 +33,7 @@ var _queue: Array = []           # [id, variant]
 
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	DirAccess.make_dir_recursive_absolute(root)
 	var c = GameState._read_json("res://data/packs_config.json")
 	config = c if c is Dictionary else {}
 	channel = "dev" if OS.is_debug_build() else "stable"
@@ -48,9 +47,22 @@ func _ready() -> void:
 	_load_state()
 	_apply_pending()
 	_mount_installed()
-	var cached = GameState._read_json(MANIFEST_CACHE)
+	var cached = GameState._read_json(root + "manifest.json")
 	if cached is Dictionary:
 		manifest = cached
+
+
+## Tests: keep pack files and state in another folder (nothing already mounted changes).
+func use_root(path: String) -> void:
+	root = path if path.ends_with("/") else path + "/"
+	DirAccess.make_dir_recursive_absolute(root)
+	state = {"installed": {}, "pending": {}, "remove": []}
+	_queue.clear()
+	job = null
+	_manifest_job = null
+	manifest = {}
+	manifest_status = ""
+	_load_state()
 
 
 # ------------------------------------------------------------------ queries
@@ -136,19 +148,19 @@ func info(id: String) -> Dictionary:
 
 func installed_bytes() -> int:
 	var total := 0
-	var dir := DirAccess.open(DIR)
+	var dir := DirAccess.open(root)
 	if dir == null:
 		return 0
 	for f in dir.get_files():
 		if f.ends_with(".pck") or f.ends_with(".part"):
-			var fa := FileAccess.open(DIR + f, FileAccess.READ)
+			var fa := FileAccess.open(root + f, FileAccess.READ)
 			if fa:
 				total += fa.get_length()
 	return total
 
 
 func free_space() -> int:
-	var dir := DirAccess.open(DIR)
+	var dir := DirAccess.open(root)
 	return dir.get_space_left() if dir else -1
 
 
@@ -183,7 +195,7 @@ func _manifest_finished(j: PackJob) -> void:
 		if d is Dictionary and d.has("packs"):
 			manifest = d
 			manifest_status = "ok"
-			var f := FileAccess.open(MANIFEST_CACHE, FileAccess.WRITE)
+			var f := FileAccess.open(root + "manifest.json", FileAccess.WRITE)
 			if f:
 				f.store_string(JSON.stringify(d))
 			manifest_changed.emit()
@@ -224,7 +236,7 @@ func download(id: String, variant := "") -> String:
 	job.title = str(mp.get("title", id))
 	job.expect_bytes = need
 	job.expect_sha = str(v.get("sha256", "")).to_lower()
-	job.path = DIR + str(v.get("file", "%s-%s.pck" % [id, variant]))
+	job.path = root + str(v.get("file", "%s-%s.pck" % [id, variant]))
 	job.start(base_url + str(v.get("file", "")))
 	return ""
 
@@ -248,7 +260,7 @@ func remove(id: String) -> String:
 		state.remove.append(file)
 		msg = "Removed: the space is freed at the next start."
 	else:
-		DirAccess.remove_absolute(DIR + file)
+		DirAccess.remove_absolute(root + file)
 	_save_state()
 	manifest_changed.emit()
 	return msg
@@ -296,12 +308,33 @@ func _job_finished(j: PackJob) -> void:
 # ------------------------------------------------------------------ mounting
 
 func _mount(id: String, file: String) -> bool:
-	var path := DIR + file
+	var path := root + file
 	if not FileAccess.file_exists(path):
 		return false
-	if not ProjectSettings.load_resource_pack(path, false):
+	if not mount_file(path, id):
 		return false
 	mounted[id] = file
+	return true
+
+
+## Mounts a pack file (never replacing the app's own files) and tells Godot the uids of the
+## resources in it (from dlc/<id>/pack_index.json), so models find their textures by uid.
+func mount_file(path: String, id: String) -> bool:
+	if not ProjectSettings.load_resource_pack(path, false):
+		return false
+	var idx = GameState._read_json("res://dlc/%s/pack_index.json" % id)
+	if idx is Dictionary:
+		for f in idx.get("files", []):
+			var u := str(f.get("uid", "")) if f is Dictionary else ""
+			if not u.begins_with("uid://"):
+				continue
+			var n := ResourceUID.text_to_id(u)
+			if n == ResourceUID.INVALID_ID:
+				continue
+			if ResourceUID.has_id(n):
+				ResourceUID.set_id(n, str(f.path))
+			else:
+				ResourceUID.add_id(n, str(f.path))
 	return true
 
 
@@ -317,14 +350,14 @@ func _mount_installed() -> void:
 ## Finishes what had to wait for a restart: removals and updates downloaded last time.
 func _apply_pending() -> void:
 	for f in state.remove:
-		DirAccess.remove_absolute(DIR + str(f))
+		DirAccess.remove_absolute(root + str(f))
 	state.remove = []
 	for id in state.pending.keys():
 		var rec: Dictionary = state.pending[id]
 		var old: Dictionary = state.installed.get(id, {})
-		if FileAccess.file_exists(DIR + str(rec.get("file", ""))):
+		if FileAccess.file_exists(root + str(rec.get("file", ""))):
 			if not old.is_empty() and str(old.get("file", "")) != str(rec.get("file", "")):
-				DirAccess.remove_absolute(DIR + str(old.get("file", "")))
+				DirAccess.remove_absolute(root + str(old.get("file", "")))
 			state.installed[id] = rec
 	state.pending = {}
 	# Leftover partial downloads of packs no longer wanted stay for resuming; files that no
@@ -332,16 +365,16 @@ func _apply_pending() -> void:
 	var keep := {}
 	for id in state.installed:
 		keep[str(state.installed[id].get("file", ""))] = true
-	var dir := DirAccess.open(DIR)
+	var dir := DirAccess.open(root)
 	if dir:
 		for f in dir.get_files():
 			if f.ends_with(".pck") and not keep.has(f):
-				DirAccess.remove_absolute(DIR + f)
+				DirAccess.remove_absolute(root + f)
 	_save_state()
 
 
 func _load_state() -> void:
-	var d = GameState._read_json(STATE_FILE)
+	var d = GameState._read_json(root + "state.json")
 	if d is Dictionary:
 		for k in ["installed", "pending"]:
 			if d.get(k) is Dictionary:
@@ -351,7 +384,7 @@ func _load_state() -> void:
 
 
 func _save_state() -> void:
-	var f := FileAccess.open(STATE_FILE, FileAccess.WRITE)
+	var f := FileAccess.open(root + "state.json", FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(state, " "))
 

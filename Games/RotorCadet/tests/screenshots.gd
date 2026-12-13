@@ -1,7 +1,8 @@
 extends SceneTree
 ## Rendered screenshots for the look check (needs a real renderer, e.g. xvfb + lavapipe):
 ##   SHOTS=pad,hover,cruise,cockpit,menu OUT=/tmp/shots godot --path . -s res://tests/screenshots.gd
-## Options: LEVEL=0..3 (graphics), HOUR=10.5, WEATHER=clear|cloudy, FRAMES=90 (frames
+## orbit:<yaw>:<pitch>:<dist> looks at the parked helicopter from any side.
+## Options: LEVEL=0..3 (graphics), HOUR=10.5, WEATHER=clear|cloudy, NOHUD=1, FRAMES=90 (frames
 ## to wait before each picture). Run with --fixed-fps 60 so the flight model is not
 ## rushed when frames are slow.
 
@@ -44,6 +45,17 @@ func _run() -> void:
 			change_scene_to_file("res://scenes/flight.tscn")
 		for i in frames:
 			await process_frame
+			# orbit:<yaw deg>:<pitch deg>:<distance m> turns the orbit view around the helicopter.
+			if i == 3 and name == "orbit" and parts.size() > 1 and current_scene != null:
+				for n in current_scene.find_children("*", "Node3D", true, false):
+					if n is CameraRig:
+						n.yaw_off = deg_to_rad(float(parts[1]))
+						n.pitch_off = deg_to_rad(float(parts[2])) if parts.size() > 2 else 0.0
+						if parts.size() > 3:
+							n.dist = float(parts[3])
+			if i == frames - 3 and OS.get_environment("NOHUD") == "1" and current_scene != null:
+				for cl in current_scene.find_children("*", "CanvasLayer", true, false):
+					(cl as CanvasLayer).visible = false
 		var img := root.get_texture().get_image()
 		var path := "%s/%s_L%d.png" % [out, shot.replace(":", "_"), gfx.level]
 		img.save_png(path)

@@ -203,6 +203,12 @@ def save(entry_id: str, m: str, ext: str, data: bytes) -> dict:
 def fetch_entry(e: dict, pinned: dict | None) -> dict:
     res, maps = e.get("res", "2k"), e["maps"]
     tried = []
+    # A pinned choice stays only while sources.json still lists it (or it came from a search);
+    # dropping an asset from the candidates picks a new one.
+    listed = [list(c) for c in e.get("candidates", [])]
+    if pinned and pinned.get("via") != "search" and [pinned["source"], pinned["asset"]] not in listed:
+        log(f"   {pinned['source']}:{pinned['asset']} is no longer listed: choosing again")
+        pinned = None
     if pinned:
         cands = [[pinned["source"], pinned["asset"]]]
     else:

@@ -34,17 +34,26 @@ func setup(region: RegionData, art: Dictionary) -> void:
 			concrete_mat.normal_texture = art.concrete_normal
 	else:
 		concrete_mat.albedo_texture = _noise_tex(Color(0.58, 0.58, 0.56), Color(0.68, 0.67, 0.64))
-	# Apron: one big slab around the pads and in front of the hangar.
-	var apron := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(170, 120)
-	pm.subdivide_width = 4
-	pm.subdivide_depth = 4
-	apron.mesh = pm
-	apron.material_override = concrete_mat
-	apron.position = Vector3(hx, base + 0.04, hz + 30.0)
-	add_child(apron)
 	_noise = _noise_tex(Color(0.0, 0.0, 0.0), Color(1.0, 1.0, 1.0))
+	# Aprons: concrete slabs around the pads and in front of the hangar (layout "aprons").
+	var apron_mat := ShaderMaterial.new()
+	apron_mat.shader = preload("res://shaders/apron.gdshader")
+	apron_mat.set_shader_parameter("noise_tex", _noise)
+	if art.get("concrete_albedo") != null:
+		apron_mat.set_shader_parameter("use_tex", true)
+		apron_mat.set_shader_parameter("concrete_tex", art.concrete_albedo)
+		apron_mat.set_shader_parameter("concrete_nrm", art.get("concrete_normal"))
+	for ap in lay.get("aprons", []):
+		var apron := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(float(ap.w), float(ap.d))
+		pm.subdivide_width = 4
+		pm.subdivide_depth = 4
+		apron.mesh = pm
+		apron.material_override = apron_mat
+		apron.position = Vector3(float(ap.x), base + 0.006, float(ap.z))
+		apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(apron)
 	for p in lay.get("pads", []):
 		_pad(p)
 	for b in lay.get("buildings", []):
@@ -94,17 +103,17 @@ func _pad(p: Dictionary) -> void:
 		cyl.radial_segments = 48
 		cyl.rings = 1
 		mi.mesh = cyl
-		mi.position = Vector3(x, h - 0.08, z)
+		mi.position = Vector3(x, h - 0.15 + 0.012, z)   # top 12 mm above the ground the skids rest on
 	elif k == 2:
 		var bx := BoxMesh.new()
 		bx.size = Vector3(size, 0.5, size)
 		mi.mesh = bx
-		mi.position = Vector3(x, h - 0.2, z)
+		mi.position = Vector3(x, h - 0.25 + 0.012, z)
 	else:
 		var pl := PlaneMesh.new()
 		pl.size = Vector2(size, size)
 		mi.mesh = pl
-		mi.position = Vector3(x, h + 0.05, z)
+		mi.position = Vector3(x, h + 0.015, z)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.material_override = mat
 	mi.rotation.y = -deg_to_rad(float(p.get("heading", 0.0)))
@@ -148,16 +157,25 @@ func _building(b: Dictionary) -> void:
 			wall.metallic = 0.4
 			wall.roughness = 0.5
 			_box(root, Vector3(w, h * 0.65, d), Vector3(0, h * 0.325, 0), wall)
-			# Curved roof from boxes.
+			# Barrel roof: a cylinder along the hangar, flattened to an elliptic arch; its
+			# lower half sits inside the walls and its end caps close the gables.
 			var roof := StandardMaterial3D.new()
 			roof.albedo_color = Color(0.55, 0.58, 0.6)
 			roof.metallic = 0.6
 			roof.roughness = 0.4
-			for k in 6:
-				var a := (float(k) + 0.5) / 6.0 * PI
-				var seg := w / 6.0 * 1.05
-				var bx := _box(root, Vector3(seg, 0.2, d + 0.6), Vector3(-cos(a) * w * 0.5, h * 0.65 + sin(a) * h * 0.35, 0), roof)
-				bx.rotation.z = (a - PI / 2.0)
+			var rc := CylinderMesh.new()
+			rc.top_radius = w * 0.5 + 0.3
+			rc.bottom_radius = w * 0.5 + 0.3
+			rc.height = d + 0.6
+			rc.radial_segments = 40
+			rc.rings = 1
+			var rm := MeshInstance3D.new()
+			rm.mesh = rc
+			rm.material_override = roof
+			rm.rotation.x = PI / 2.0
+			rm.scale = Vector3(1.0, 1.0, (h * 0.35) / (w * 0.5 + 0.3))
+			rm.position = Vector3(0, h * 0.65, 0)
+			root.add_child(rm)
 			var door := StandardMaterial3D.new()
 			door.albedo_color = Color(0.25, 0.27, 0.3)
 			_box(root, Vector3(w * 0.8, h * 0.6, 0.2), Vector3(0, h * 0.3, -d * 0.5 - 0.05), door)

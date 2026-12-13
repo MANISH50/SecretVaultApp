@@ -16,6 +16,10 @@ uniform float sea_level = 0.0;
 uniform vec3 cam_pos = vec3(0.0);
 uniform vec3 grass_a : source_color = vec3(0.24, 0.36, 0.12);
 uniform vec3 grass_b : source_color = vec3(0.42, 0.45, 0.2);
+// No grass on concrete or inside buildings: (x, z, radius, 0) circles and
+// (x, z, half width, -half depth) rectangles, from RegionData.clear_zones().
+uniform vec4 clear_zones[16];
+uniform int clear_count = 0;
 
 global uniform vec4 rotor_wash;
 global uniform vec4 wind_vec;
@@ -47,6 +51,14 @@ void vertex() {
 	float fade = 1.0 - smoothstep(r_out * 0.6, r_out, d);
 	// Thin out with distance so far clumps cost less.
 	dens *= mix(1.0, 0.45, smoothstep(r_out * 0.3, r_out, d));
+	for (int i = 0; i < clear_count; i++) {
+		vec4 cz = clear_zones[i];
+		vec2 dd = pos - cz.xy;
+		bool inside = cz.w < 0.0 ? (abs(dd.x) < cz.z && abs(dd.y) < -cz.w) : (dot(dd, dd) < cz.z * cz.z);
+		if (inside) {
+			dens = 0.0;
+		}
+	}
 	if (h3 > dens || fade < 0.02 || ground < sea_level + 1.0) {
 		VERTEX = vec3(0.0, -10000.0, 0.0);
 	} else {

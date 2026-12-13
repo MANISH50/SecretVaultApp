@@ -244,6 +244,10 @@ func _beginner(m: HeliModel, dt: float) -> void:
 			hold_alt = agl if alt_is_agl else m.pos.y
 		var h_err := (hold_alt - agl) if alt_is_agl else (hold_alt - m.pos.y)
 		vs_cmd = clampf(h_err * 0.5, -1.5, 1.5)
+		# Lever let go on (or just above) the ground: settle onto the skids instead of
+		# hovering a few centimetres up, light on the skids.
+		if alt_is_agl and hold_alt < 0.4:
+			vs_cmd = -0.35
 	if vs_cmd < -slow_descent and gs_kt < 20.0:
 		vs_cmd = -slow_descent
 		protect = "vrs"

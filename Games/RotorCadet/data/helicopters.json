@@ -37,9 +37,9 @@
         "stiffness": 70000.0, "damping_ratio": 0.75, "mu_long": 0.35, "mu_lat": 0.7
       },
       "tail_guard": [0.0, -0.25, 5.45],
-      "eye": [0.3, 0.42, -0.84],
+      "eye": [0.32, 0.47, -0.5],
       "limits": {"vne_kt": 102.0, "cruise_kt": 85.0, "nr_low": 95.0, "nr_high": 108.0, "torque_max": 100.0},
-      "visual": {"model": "res://dlc/core/heli/sparrow.glb", "paint": [0.93, 0.68, 0.16]},
+      "visual": {"model": "res://dlc/core/heli/sparrow.gltf", "paint": [0.93, 0.68, 0.16]},
       "sound": {"engine_hz": 112.0}
     }
   ]
